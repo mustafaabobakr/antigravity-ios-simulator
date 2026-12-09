@@ -197,6 +197,7 @@ const state = {
   refreshing: false,
   busyDevices: new Map(), // udid -> "booting" | "stopping"
   bootTransitionUdids: new Set(), // udids that just finished booting while /api/simulators refreshes
+  stopTransitionUdids: new Set(), // udids that just finished stopping while /api/simulators refreshes
   recordings: new Map(), // udid -> { id, startedAt }
   recordingBusy: false,
   previewRecording: null, // { id, udid, deviceName, filename, durationMs, videoUrl, posterUrl }
@@ -339,6 +340,8 @@ function applyServerState(serverState, { isInitial = false, skipRender = false }
       // Preserve bezel + spinner during the brief /api/simulators refresh so the Devices list never flashes
       if (prevAct === "booting" && !serverState.lastEvent?.isError) {
         state.bootTransitionUdids.add(prevUdid);
+      } else if (prevAct === "stopping" && !serverState.lastEvent?.isError) {
+        state.stopTransitionUdids.add(prevUdid);
       }
     }
   }
@@ -962,94 +965,182 @@ function renderDevices() {
   updateViewForActiveTab();
 }
 
+const deviceGroupNodes = new Map(); // groupId -> HTMLElement
+const deviceRowNodes = new Map(); // udid -> { row, dot, nameEl, runtimeSpan, pill, actions, mode, openBtn, stopBtn, bootBtn }
+
+function getOrCreateGroupHeader(group) {
+  let header = deviceGroupNodes.get(group.id);
+  if (!header) {
+    header = document.createElement("div");
+    header.className = "device-group-header";
+    header.dataset.groupId = group.id;
+    deviceGroupNodes.set(group.id, header);
+  }
+  if (header.textContent !== group.label) {
+    header.textContent = group.label;
+  }
+  return header;
+}
+
+function getOrCreateDeviceRow(udid) {
+  let entry = deviceRowNodes.get(udid);
+  if (entry) return entry;
+
+  const row = document.createElement("div");
+  row.className = "device-row";
+  row.dataset.udid = udid;
+
+  const info = document.createElement("div");
+  info.className = "device-row-info";
+
+  const dot = document.createElement("span");
+  dot.className = "status-dot";
+
+  const text = document.createElement("div");
+  text.className = "device-row-text";
+
+  const nameEl = document.createElement("div");
+  nameEl.className = "device-row-name";
+
+  const metaEl = document.createElement("div");
+  metaEl.className = "device-row-meta";
+
+  const runtimeSpan = document.createElement("span");
+  const pill = document.createElement("span");
+  pill.className = "state-pill";
+
+  metaEl.append(runtimeSpan, pill);
+  text.append(nameEl, metaEl);
+  info.append(dot, text);
+
+  const actions = document.createElement("div");
+  actions.className = "device-row-actions";
+
+  // Pre-create action buttons once per card so stopping/booting updates in-place with zero DOM churn
+  const openBtn = document.createElement("button");
+  openBtn.type = "button";
+  openBtn.className = "btn btn-primary";
+  openBtn.addEventListener("click", () => {
+    openSimTab(udid, { autoBoot: false });
+  });
+
+  const stopBtn = document.createElement("button");
+  stopBtn.type = "button";
+  stopBtn.className = "btn btn-danger";
+  stopBtn.addEventListener("click", () => {
+    const cur = state.devices.find((x) => x.udid === udid);
+    if (cur) shutdownDevice(cur);
+  });
+
+  const bootBtn = document.createElement("button");
+  bootBtn.type = "button";
+  bootBtn.className = "btn btn-primary";
+  bootBtn.addEventListener("click", () => {
+    openSimTab(udid, { autoBoot: true });
+  });
+
+  row.append(info, actions);
+
+  entry = { row, dot, nameEl, runtimeSpan, pill, actions, mode: null, openBtn, stopBtn, bootBtn };
+  deviceRowNodes.set(udid, entry);
+  return entry;
+}
+
+function updateDeviceRowInPlace(entry, d) {
+  const isBooted = d.state === "Booted";
+  const rawAction = getDeviceAction(d.udid);
+  const rowAction =
+    rawAction || (isBooted && state.stopTransitionUdids.has(d.udid) ? "stopping" : null);
+  const rowBusy = Boolean(rowAction);
+  const showBootedBorder = isBooted && rowAction !== "stopping";
+
+  entry.row.classList.toggle("booted", showBootedBorder);
+  entry.dot.classList.toggle("booted", showBootedBorder);
+  entry.dot.classList.toggle("busy", rowBusy);
+
+  const displayName = d.displayName || d.name;
+  if (entry.nameEl.textContent !== displayName) entry.nameEl.textContent = displayName;
+  if (entry.runtimeSpan.textContent !== d.runtime) entry.runtimeSpan.textContent = d.runtime;
+
+  entry.pill.classList.toggle("booted", showBootedBorder);
+  const pillText = rowAction === "stopping" ? "Stopping…" : rowAction === "booting" ? "Booting…" : d.state;
+  if (entry.pill.textContent !== pillText) entry.pill.textContent = pillText;
+
+  const targetMode = isBooted ? "booted" : "shutdown";
+  if (entry.mode !== targetMode) {
+    entry.mode = targetMode;
+    entry.actions.replaceChildren(
+      ...(targetMode === "booted" ? [entry.openBtn, entry.stopBtn] : [entry.bootBtn])
+    );
+  }
+
+  if (targetMode === "booted") {
+    const openLabel = state.openTabs.includes(d.udid) ? "Focus" : "Open";
+    if (entry.openBtn.textContent !== openLabel) entry.openBtn.textContent = openLabel;
+    entry.openBtn.disabled = rowBusy;
+
+    const stopLabel = rowAction === "stopping" ? "Stopping…" : "Stop";
+    if (entry.stopBtn.textContent !== stopLabel) entry.stopBtn.textContent = stopLabel;
+    entry.stopBtn.disabled = rowBusy;
+  } else {
+    const bootLabel = rowAction === "booting" ? "Booting…" : "Boot & Open";
+    if (entry.bootBtn.textContent !== bootLabel) entry.bootBtn.textContent = bootLabel;
+    entry.bootBtn.disabled = rowBusy;
+  }
+}
+
 function renderDeviceListRows() {
   if (state.initialLoading) return;
-  els.deviceListRows.removeAttribute("aria-busy");
-  els.deviceListRows.innerHTML = "";
+  const container = els.deviceListRows;
+  container.removeAttribute("aria-busy");
+
   const bootedCount = state.devices.filter((d) => d.state === "Booted").length;
-  els.deviceListSubtitle.textContent =
+  const subtitle =
     bootedCount > 0
       ? `${bootedCount} running · ${state.devices.length} available`
       : `${state.devices.length} available · none running`;
+  if (els.deviceListSubtitle.textContent !== subtitle) {
+    els.deviceListSubtitle.textContent = subtitle;
+  }
 
   const groups = buildSortedGroups();
+  const desiredNodes = [];
+  const activeGroupIds = new Set();
+  const activeUdids = new Set();
 
   for (const group of groups) {
     if (group.label) {
-      const sectionHeader = document.createElement("div");
-      sectionHeader.className = "device-group-header";
-      sectionHeader.textContent = group.label;
-      els.deviceListRows.appendChild(sectionHeader);
+      activeGroupIds.add(group.id);
+      desiredNodes.push(getOrCreateGroupHeader(group));
     }
-
     for (const d of group.devices) {
-      const isBooted = d.state === "Booted";
-      const rowAction = getDeviceAction(d.udid);
-      const rowBusy = Boolean(rowAction);
-
-      const row = document.createElement("div");
-      row.className = `device-row${isBooted ? " booted" : ""}`;
-
-      const info = document.createElement("div");
-      info.className = "device-row-info";
-
-      const dot = document.createElement("span");
-      dot.className = `status-dot${isBooted ? " booted" : ""}${rowBusy ? " busy" : ""}`;
-
-      const text = document.createElement("div");
-      text.className = "device-row-text";
-
-      const nameEl = document.createElement("div");
-      nameEl.className = "device-row-name";
-      nameEl.textContent = d.displayName || d.name;
-
-      const metaEl = document.createElement("div");
-      metaEl.className = "device-row-meta";
-
-      const runtimeSpan = document.createElement("span");
-      runtimeSpan.textContent = d.runtime;
-
-      const pill = document.createElement("span");
-      pill.className = `state-pill${isBooted && rowAction !== "stopping" ? " booted" : ""}`;
-      pill.textContent =
-        rowAction === "stopping" ? "Stopping…" : rowAction === "booting" ? "Booting…" : d.state;
-
-      metaEl.append(runtimeSpan, pill);
-      text.append(nameEl, metaEl);
-      info.append(dot, text);
-
-      const actions = document.createElement("div");
-      actions.className = "device-row-actions";
-
-      if (isBooted) {
-        const openBtn = document.createElement("button");
-        openBtn.className = "btn btn-primary";
-        openBtn.textContent = state.openTabs.includes(d.udid) ? "Focus" : "Open";
-        openBtn.disabled = rowBusy;
-        openBtn.addEventListener("click", () => {
-          openSimTab(d.udid, { autoBoot: false });
-        });
-
-        const stopBtn = document.createElement("button");
-        stopBtn.className = "btn btn-danger";
-        stopBtn.textContent = rowAction === "stopping" ? "Stopping…" : "Stop";
-        stopBtn.disabled = rowBusy;
-        stopBtn.addEventListener("click", () => shutdownDevice(d));
-
-        actions.append(openBtn, stopBtn);
-      } else {
-        const bootBtn = document.createElement("button");
-        bootBtn.className = "btn btn-primary";
-        bootBtn.textContent = rowAction === "booting" ? "Booting…" : "Boot & Open";
-        bootBtn.disabled = rowBusy;
-        bootBtn.addEventListener("click", () => openSimTab(d.udid, { autoBoot: true }));
-
-        actions.append(bootBtn);
-      }
-
-      row.append(info, actions);
-      els.deviceListRows.appendChild(row);
+      activeUdids.add(d.udid);
+      const entry = getOrCreateDeviceRow(d.udid);
+      updateDeviceRowInPlace(entry, d);
+      desiredNodes.push(entry.row);
     }
+  }
+
+  // Reconcile container children in-place without ever removing/re-adding unchanged cards
+  const desiredSet = new Set(desiredNodes);
+  for (const child of [...container.children]) {
+    if (!desiredSet.has(child)) {
+      child.remove();
+    }
+  }
+  for (let i = 0; i < desiredNodes.length; i++) {
+    const target = desiredNodes[i];
+    if (container.children[i] !== target) {
+      container.insertBefore(target, container.children[i] || null);
+    }
+  }
+
+  // Prune cached DOM nodes for deleted simulators/groups to prevent leaks
+  for (const gid of [...deviceGroupNodes.keys()]) {
+    if (!activeGroupIds.has(gid)) deviceGroupNodes.delete(gid);
+  }
+  for (const udid of [...deviceRowNodes.keys()]) {
+    if (!activeUdids.has(udid)) deviceRowNodes.delete(udid);
   }
 }
 
@@ -1367,6 +1458,10 @@ function cleanupAllResources() {
   if (recordTickTimer) { clearInterval(recordTickTimer); recordTickTimer = null; }
   try { annotator.destroy(); } catch {}
   try { appLifecycleAbort.abort(); } catch {}
+  deviceGroupNodes.clear();
+  deviceRowNodes.clear();
+  state.bootTransitionUdids.clear();
+  state.stopTransitionUdids.clear();
 }
 
 window.addEventListener("pagehide", cleanupAllResources, { once: true });
@@ -1452,6 +1547,7 @@ async function loadSimulators(silent = false) {
     state.devices = data.devices || [];
     state.groups = data.groups || [];
     state.bootTransitionUdids.clear();
+    state.stopTransitionUdids.clear();
     if (data.state) {
       applyServerState(data.state, { isInitial: wasInitial, skipRender: true });
     }
@@ -1465,6 +1561,7 @@ async function loadSimulators(silent = false) {
   } catch (err) {
     state.initialLoading = false;
     state.bootTransitionUdids.clear();
+    state.stopTransitionUdids.clear();
     renderDevices();
     showToast(err.message, true, 5000);
     reportClientError(`loadSimulators failed: ${err.message}`);
