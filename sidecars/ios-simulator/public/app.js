@@ -197,6 +197,7 @@ const state = {
   initialLoading: true,
   refreshing: false,
   busyDevices: new Map(), // udid -> "booting" | "stopping"
+  bootTransitionUdids: new Set(), // udids that just finished booting while /api/simulators refreshes
   recordings: new Map(), // udid -> { id, startedAt }
   recordingBusy: false,
   previewRecording: null, // { id, udid, deviceName, filename, durationMs, videoUrl, posterUrl }
@@ -333,9 +334,13 @@ function applyServerState(serverState, { isInitial = false, skipRender = false }
       }
     }
   }
-  for (const prevUdid of prevBusy.keys()) {
+  for (const [prevUdid, prevAct] of prevBusy.entries()) {
     if (!state.busyDevices.has(prevUdid)) {
       needsSimRefresh = true;
+      // Preserve bezel + spinner during the brief /api/simulators refresh so the Devices list never flashes
+      if (prevAct === "booting" && !serverState.lastEvent?.isError) {
+        state.bootTransitionUdids.add(prevUdid);
+      }
     }
   }
   let busyChanged = prevBusy.size !== state.busyDevices.size;
@@ -384,6 +389,8 @@ function applyServerState(serverState, { isInitial = false, skipRender = false }
 
   ensureJobPoller();
 
+  // When a device just finished booting/stopping, defer full view render to the immediate
+  // loadSimulators(true) call so state.devices & busyDevices commit in ONE atomic frame (zero flash).
   if (!skipRender) {
     if (sortChanged) renderSortMenu();
     if (fpsChanged) renderStreamSettingsUi();
@@ -394,13 +401,15 @@ function applyServerState(serverState, { isInitial = false, skipRender = false }
       renderThemeState(state.appearances.get(activeDev.udid));
     }
     syncRecordButtonUi();
-    if (tabsChanged || busyChanged || sortChanged) {
-      renderTabStrip();
-      renderDevicePicker();
-      if (!state.initialLoading) renderDeviceListRows();
-      updateViewForActiveTab();
-    } else if (fpsChanged && isMirroring()) {
-      startStream();
+    if (!needsSimRefresh) {
+      if (tabsChanged || busyChanged || sortChanged) {
+        renderTabStrip();
+        renderDevicePicker();
+        if (!state.initialLoading) renderDeviceListRows();
+        updateViewForActiveTab();
+      } else if (fpsChanged && isMirroring()) {
+        startStream();
+      }
     }
   }
 
@@ -603,13 +612,14 @@ function buildSortedGroups() {
   const list = [...state.devices];
   if (list.length === 0) return [];
 
-  const cmpName = (a, b) => (a.displayName || a.name).localeCompare(b.displayName || b.name);
+  const cmpName = (a, b) =>
+    (a.displayName || a.name).localeCompare(b.displayName || b.name) || a.udid.localeCompare(b.udid);
   const cmpOsDesc = (a, b) => (b.iosKey || 0) - (a.iosKey || 0) || cmpName(a, b);
   const cmpBootedFirst = (a, b) => Number(b.state === "Booted") - Number(a.state === "Booted");
   const cmpRecentDesc = (a, b) => {
     const ta = a.lastUsedAt ? Date.parse(a.lastUsedAt) || 0 : 0;
     const tb = b.lastUsedAt ? Date.parse(b.lastUsedAt) || 0 : 0;
-    return tb - ta || cmpBootedFirst(a, b) || cmpOsDesc(a, b);
+    return tb - ta || cmpOsDesc(a, b);
   };
 
   let sorted = list;
@@ -641,7 +651,7 @@ function buildSortedGroups() {
     groups = [...byName.values()];
   } else if (state.sortBy === "platform") {
     const order = { iphone: 0, ipad: 1, other: 2 };
-    sorted = list.sort((a, b) => (order[a.kind] ?? 2) - (order[b.kind] ?? 2) || cmpBootedFirst(a, b) || cmpOsDesc(a, b));
+    sorted = list.sort((a, b) => (order[a.kind] ?? 2) - (order[b.kind] ?? 2) || cmpOsDesc(a, b));
     const byKind = new Map();
     for (const d of sorted) {
       const label = platformLabel(d.kind);
@@ -650,14 +660,16 @@ function buildSortedGroups() {
     }
     groups = [...byKind.values()];
   } else {
-    // Operating System (default, matches myi.zsh: Running first, then iOS <ver> newest-first)
-    if (state.groups.length > 0) {
-      groups = state.groups;
-      sorted = state.groups.flatMap((g) => g.devices);
-    } else {
-      sorted = list.sort((a, b) => cmpBootedFirst(a, b) || cmpOsDesc(a, b));
-      groups = [{ id: "os-all", label: "iOS", devices: sorted }];
+    // Operating System (default): always group strictly by iOS version (newest-first)
+    // without moving Booted simulators into a separate RUNNING group, preventing layout shift on stop/boot.
+    sorted = list.sort(cmpOsDesc);
+    const byVersion = new Map();
+    for (const d of sorted) {
+      const ver = d.iosVersion || "Unknown";
+      if (!byVersion.has(ver)) byVersion.set(ver, { id: `ios-${ver}`, label: `iOS ${ver}`, devices: [] });
+      byVersion.get(ver).devices.push(d);
     }
+    groups = [...byVersion.values()];
   }
 
   if (!state.showGroups) {
@@ -811,6 +823,7 @@ function renderTabStrip() {
 
     const isActive = state.activeTab === udid;
     const action = getDeviceAction(udid);
+    const isTransitioning = state.bootTransitionUdids.has(udid);
     const isBooted = dev.state === "Booted" && action !== "stopping";
     const displayName = dev.displayName || dev.name;
 
@@ -819,10 +832,10 @@ function renderTabStrip() {
     tab.tabIndex = 0;
     tab.setAttribute("aria-selected", String(isActive));
     tab.className = `sim-tab sim-tab-with-close${isActive ? " active" : ""}`;
-    tab.title = `${displayName} · ${dev.runtime} (${action || dev.state})`;
+    tab.title = `${displayName} · ${dev.runtime} (${action || (isTransitioning ? "booting" : dev.state)})`;
 
     const dot = document.createElement("span");
-    dot.className = `status-dot${isBooted ? " booted" : ""}${action ? " busy" : ""}`;
+    dot.className = `status-dot${isBooted ? " booted" : ""}${action || isTransitioning ? " busy" : ""}`;
 
     const label = document.createElement("span");
     label.className = "sim-tab-label";
@@ -1314,7 +1327,13 @@ function startStream(force = false) {
     return;
   }
   // Abort previous stream client-side (server also immediately closes prior cid socket on new request)
+  const prevUdid = state.streamingKey ? state.streamingKey.split(":")[0] : null;
   stopStream({ notifyServer: false });
+  if (prevUdid !== dev.udid) {
+    // Clear previous simulator's pixels immediately so a stale frame never flashes inside the new bezel
+    els.streamImg.width = 0;
+    els.streamImg.height = 0;
+  }
   state.streamingKey = key;
   applyBezelProfile(dev);
   els.streamLoadingLabel.textContent = `Connecting to ${dev.displayName || dev.name}…`;
@@ -1379,6 +1398,7 @@ function updateViewForActiveTab() {
   const action = getDeviceAction(dev?.udid);
   const isBooted = Boolean(dev && dev.state === "Booted" && action !== "stopping");
   const isBooting = action === "booting";
+  const isBootTransition = Boolean(dev && !isBooted && state.bootTransitionUdids.has(dev.udid));
   const anyDevices = state.devices.length > 0;
   const live = !isDevicesTab && isBooted;
 
@@ -1387,10 +1407,11 @@ function updateViewForActiveTab() {
     els.powerBtn.classList.add("hidden");
     els.powerBtn.disabled = true;
   } else {
+    const busyOrTransition = Boolean(action || isBootTransition);
     els.powerBtn.classList.remove("hidden");
-    els.powerBtn.disabled = Boolean(action);
+    els.powerBtn.disabled = busyOrTransition;
     els.powerBtn.textContent =
-      action === "stopping" ? "Stopping…" : isBooting ? "Booting…" : isBooted ? "Stop" : "Boot";
+      action === "stopping" ? "Stopping…" : isBooting || isBootTransition ? "Booting…" : isBooted ? "Stop" : "Boot";
     els.powerBtn.classList.toggle("btn-danger", isBooted || action === "stopping");
     els.powerBtn.classList.toggle("btn-subtle", !isBooted && action !== "stopping");
   }
@@ -1412,14 +1433,18 @@ function updateViewForActiveTab() {
     els.deviceListPanel.classList.add("hidden");
     els.deviceWrapper.classList.remove("hidden");
     startStream();
-  } else if (!isDevicesTab && dev && isBooting) {
-    // Keep the simulator tab open with its hardware bezel + clean Booting spinner
+  } else if (!isDevicesTab && dev && (isBooting || isBootTransition)) {
+    // Keep the simulator tab open with its hardware bezel + smooth Booting/Connecting spinner (zero Devices list flash)
     stopStream();
+    els.streamImg.width = 0;
+    els.streamImg.height = 0;
     applyBezelProfile(dev);
     els.emptyState.classList.add("hidden");
     els.deviceListPanel.classList.add("hidden");
     els.deviceWrapper.classList.remove("hidden");
-    els.streamLoadingLabel.textContent = `Booting ${dev.displayName || dev.name}…`;
+    els.streamLoadingLabel.textContent = isBootTransition
+      ? `Connecting to ${dev.displayName || dev.name}…`
+      : `Booting ${dev.displayName || dev.name}…`;
     els.streamLoading.classList.remove("hidden");
   } else {
     stopStream();
@@ -1444,6 +1469,7 @@ async function loadSimulators(silent = false) {
     state.initialLoading = false;
     state.devices = data.devices || [];
     state.groups = data.groups || [];
+    state.bootTransitionUdids.clear();
     if (data.state) {
       applyServerState(data.state, { isInitial: wasInitial, skipRender: true });
     }
@@ -1456,6 +1482,7 @@ async function loadSimulators(silent = false) {
     renderDevices();
   } catch (err) {
     state.initialLoading = false;
+    state.bootTransitionUdids.clear();
     renderDevices();
     showToast(err.message, true, 5000);
     reportClientError(`loadSimulators failed: ${err.message}`);

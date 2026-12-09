@@ -169,44 +169,40 @@ export async function listSimulators() {
     });
   }
 
-  rawRows.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name));
+  // Highest iOS version first, booted wins twin-label dedup, then stable alphabetical order
+  rawRows.sort((a, b) => b.rank - a.rank || a.displayName.localeCompare(b.displayName) || a.udid.localeCompare(b.udid));
 
   const seenLabels = new Set();
-  const running = [];
-  for (const row of rawRows) {
-    if (!row.booted || seenLabels.has(row.name)) continue;
-    seenLabels.add(row.name);
-    running.push(row);
-  }
-
-  const shutdown = [];
+  const deduped = [];
   for (const row of rawRows) {
     if (seenLabels.has(row.name)) continue;
     seenLabels.add(row.name);
-    shutdown.push(row);
+    deduped.push(row);
   }
 
-  const groups = [];
-  if (running.length > 0) {
-    groups.push({ id: "running", label: "Running", devices: running });
-  }
+  // Keep a deterministic order independent of Booted/Shutdown state so booting or
+  // stopping a simulator never shifts rows or headers in the Devices list.
+  deduped.sort(
+    (a, b) =>
+      b.iosKey - a.iosKey ||
+      a.displayName.localeCompare(b.displayName) ||
+      a.udid.localeCompare(b.udid)
+  );
+
   const byVersion = new Map();
-  for (const row of shutdown) {
+  for (const row of deduped) {
     const key = row.iosVersion;
     if (!byVersion.has(key)) {
       byVersion.set(key, { id: `ios-${key}`, label: `iOS ${key}`, devices: [] });
     }
     byVersion.get(key).devices.push(row);
   }
-  for (const group of byVersion.values()) {
-    groups.push(group);
-  }
+  const groups = [...byVersion.values()];
 
-  const devices = [...running, ...shutdown];
-  for (const d of devices) {
+  for (const d of deduped) {
     deviceNameCache.set(d.udid, d.displayName || d.name);
   }
-  return { devices, groups };
+  return { devices: deduped, groups };
 }
 
 export async function ensureChromeAssets(deviceTypeId) {

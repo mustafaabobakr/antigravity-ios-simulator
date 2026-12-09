@@ -32,7 +32,7 @@ Streams raw simulator frames directly from CoreSimulator via Metal `IOSurface` (
 ---
 
 ### 2. Multi-Simulator Device Manager & One-Click Service Recovery
-Browse all available Xcode iOS Simulators grouped by **Running** and **iOS Runtime** (or sort by Availability, Recent, Name, Platform, or OS).
+Browse all available Xcode iOS Simulators grouped stably by **iOS Runtime** (`iOS 27.2`, `iOS 26.5`, `iOS 18.6`) — preventing any layout shift when booting or stopping devices — or sort by Availability, Recent, Name, or Platform.
 
 - **Non-Blocking Detached Lifecycle Jobs:** Boot or stop multiple simulators back-to-back without interrupting active streams or switching chats — background jobs continue running on the shared sidecar even if you open a new conversation.
 - **Repair Services (`CoreDeviceService` Recovery):** Built-in one-click recovery restarts macOS `CoreDeviceService` and resets the `simctl` circuit breaker if Xcode simulator services freeze after sleep or updates.
