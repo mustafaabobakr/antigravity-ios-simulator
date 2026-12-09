@@ -1051,7 +1051,9 @@ function updateDeviceRowInPlace(entry, d) {
   const isBooted = d.state === "Booted";
   const rawAction = getDeviceAction(d.udid);
   const rowAction =
-    rawAction || (isBooted && state.stopTransitionUdids.has(d.udid) ? "stopping" : null);
+    rawAction ||
+    d.transition ||
+    (isBooted && state.stopTransitionUdids.has(d.udid) ? "stopping" : null);
   const rowBusy = Boolean(rowAction);
   const showBootedBorder = isBooted && rowAction !== "stopping";
 
@@ -1565,8 +1567,29 @@ async function loadSimulators(silent = false) {
   try {
     const data = await api("/api/simulators");
     state.initialLoading = false;
-    state.devices = data.devices || [];
-    state.groups = data.groups || [];
+    const incoming = data.devices || [];
+
+    // On silent background syncs (boot/stop/focus/health), NEVER remove or add simulator cards:
+    // only patch status fields in-place. Full list membership changes ONLY on initial load or explicit Refresh.
+    if (silent && !wasInitial && state.devices.length > 0) {
+      const incomingByUdid = new Map(incoming.map((d) => [d.udid, d]));
+      state.devices = state.devices.map((existing) => {
+        const fresh = incomingByUdid.get(existing.udid);
+        if (!fresh) return existing;
+        return {
+          ...existing,
+          state: fresh.state,
+          rawState: fresh.rawState,
+          transition: fresh.transition || null,
+          booted: fresh.booted,
+          lastUsedAt: fresh.lastUsedAt ?? existing.lastUsedAt,
+        };
+      });
+    } else {
+      state.devices = incoming;
+      state.groups = data.groups || [];
+    }
+
     state.bootTransitionUdids.clear();
     state.stopTransitionUdids.clear();
     if (data.state) {
@@ -2127,7 +2150,7 @@ function scheduleHideInfoPopover() {
   infoPopoverHideTimer = setTimeout(hideInfoPopover, 150);
 }
 
-function showInfoPopover(anchorEl, { title, descHtml, whenTitle, bullets = [], align = "left" }) {
+function showInfoPopover(anchorEl, { title, descHtml = "", whenTitle, bullets = [], align = "left", compact = false }) {
   if (!anchorEl || anchorEl.disabled || state.settingsOpen) return;
   if (infoPopoverHideTimer) {
     clearTimeout(infoPopoverHideTimer);
@@ -2135,14 +2158,17 @@ function showInfoPopover(anchorEl, { title, descHtml, whenTitle, bullets = [], a
   }
   infoPopoverOwner = anchorEl;
   const pop = els.floatingInfoPopover;
+  const isCompact = compact || (!descHtml && bullets.length === 0);
+  pop.classList.toggle("info-popover-compact", isCompact);
 
+  const descPart = descHtml ? `<p class="info-popover-desc">${descHtml}</p>` : "";
   const listHtml =
     bullets.length > 0
       ? `<div class="info-popover-sub">${whenTitle || "When to use"}</div><ul class="info-popover-list">${bullets
           .map((b) => `<li>${b}</li>`)
           .join("")}</ul>`
       : "";
-  pop.innerHTML = `<div class="info-popover-title">${title}</div><p class="info-popover-desc">${descHtml}</p>${listHtml}`;
+  pop.innerHTML = `<div class="info-popover-title">${title}</div>${descPart}${listHtml}`;
   pop.classList.remove("hidden");
 
   const anchorRect = anchorEl.getBoundingClientRect();
@@ -2186,8 +2212,8 @@ els.floatingInfoPopover.addEventListener(
 els.floatingInfoPopover.addEventListener("pointerleave", scheduleHideInfoPopover, { signal: lifecycleSignal });
 
 bindInfoPopover(els.devicesTabBtn, {
-  title: "iOS Simulators",
-  descHtml: "Switch back to the full list of available and running simulators to boot, open, stop, or sort devices.",
+  title: "Home",
+  compact: true,
   align: "left",
 });
 

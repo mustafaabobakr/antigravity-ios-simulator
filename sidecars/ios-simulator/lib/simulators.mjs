@@ -134,13 +134,22 @@ export async function listSimulators() {
 
     if (!currentIosVer) continue;
 
-    const devMatch = line.match(/^\s+(.+?)\s+\(([0-9A-F-]+)\)\s+\((Booted|Shutdown)\)\s*$/i);
+    // Match ALL CoreSimulator states including transitional Booting / Shutting Down / Creating
+    // so a simulator NEVER disappears from the list mid-boot or mid-shutdown.
+    const devMatch = line.match(
+      /^\s+(.+?)\s+\(([0-9A-F-]+)\)\s+\((Booted|Shutdown|Shutting Down|Booting|Creating)\)\s*$/i
+    );
     if (!devMatch) continue;
 
     let label = devMatch[1].trim();
     const udid = devMatch[2];
-    const state = devMatch[3];
-    const booted = state === "Booted";
+    const rawState = devMatch[3];
+    const lowerState = rawState.toLowerCase();
+    const isShuttingDown = lowerState === "shutting down";
+    const isBootingState = lowerState === "booting";
+    const booted = lowerState === "booted" || isShuttingDown;
+    const state = booted ? "Booted" : "Shutdown";
+    const transition = isShuttingDown ? "stopping" : isBootingState ? "booting" : null;
 
     if (!/^\([^)]+\)\s*-\s*/.test(label)) {
       label = `(${currentIosVer}) - ${label}`;
@@ -157,6 +166,8 @@ export async function listSimulators() {
       name: label,
       displayName,
       state,
+      rawState,
+      transition,
       booted,
       kind,
       iosVersion: currentIosVer,
