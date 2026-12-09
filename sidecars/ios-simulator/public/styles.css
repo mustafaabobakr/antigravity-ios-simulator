@@ -2053,42 +2053,6 @@ html, body {
   outline: none;
 }
 
-.pins-list {
-  max-height: 104px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 10px;
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-}
-
-.pin-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pin-badge {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.pin-row .input {
-  flex: 1;
-  padding: 4px 7px;
-}
-
 .annotate-footer {
   display: flex;
   flex-direction: column;

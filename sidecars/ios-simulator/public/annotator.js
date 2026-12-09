@@ -29,7 +29,6 @@ class AnnotatorController {
     this.canvas = document.getElementById("annoCanvas");
     this.ctx = this.canvas.getContext("2d");
     this.inlineTextInput = document.getElementById("inlineTextInput");
-    this.pinsList = document.getElementById("pinsList");
     this.undoBtn = document.getElementById("annoUndo");
     this.redoBtn = document.getElementById("annoRedo");
     this.clearBtn = document.getElementById("annoClear");
@@ -79,7 +78,6 @@ class AnnotatorController {
         if (this.tool === "move" && this.selectedIndex >= 0 && this.items[this.selectedIndex]) {
           this.saveUndoSnapshot();
           this.items[this.selectedIndex].color = this.color;
-          this.renderPinsList();
           this.redraw();
         }
       }, { signal: sig });
@@ -119,9 +117,7 @@ class AnnotatorController {
 
     window.addEventListener("keydown", (e) => {
       if (!this.isOpen) return;
-      const inInput =
-        document.activeElement === this.inlineTextInput ||
-        Boolean(document.activeElement?.closest("#pinsList"));
+      const inInput = document.activeElement === this.inlineTextInput;
 
       if (e.key === "Escape") {
         if (!this.inlineTextInput.classList.contains("hidden")) {
@@ -226,7 +222,6 @@ class AnnotatorController {
     this.overlay.classList.remove("hidden");
     this.setTool("pen");
     this.syncHistoryUi();
-    this.renderPinsList();
     this.updateCursor(null);
     this.redraw();
   }
@@ -402,10 +397,8 @@ class AnnotatorController {
         y: pt.y,
         color: this.color,
         index: pinsCount + 1,
-        note: "",
       };
       this.pushItem(item);
-      this.renderPinsList(true);
       this.redraw();
       return;
     }
@@ -528,7 +521,6 @@ class AnnotatorController {
     this.selectedIndex = -1;
     this.renumberPins();
     this.syncHistoryUi();
-    this.renderPinsList();
     this.redraw();
   }
 
@@ -548,7 +540,6 @@ class AnnotatorController {
     this.selectedIndex = -1;
     this.renumberPins();
     this.syncHistoryUi();
-    this.renderPinsList();
     this.redraw();
   }
 
@@ -559,7 +550,6 @@ class AnnotatorController {
     this.selectedIndex = -1;
     this.renumberPins();
     this.syncHistoryUi();
-    this.renderPinsList();
     this.redraw();
   }
 
@@ -569,68 +559,12 @@ class AnnotatorController {
     this.items = [];
     this.selectedIndex = -1;
     this.syncHistoryUi();
-    this.renderPinsList();
     this.redraw();
   }
 
   syncHistoryUi() {
     this.undoBtn.disabled = this.undoStack.length === 0;
     this.redoBtn.disabled = this.redoStack.length === 0;
-  }
-
-  renderPinsList(focusLast = false) {
-    const pins = this.items.filter((i) => i.type === "pin");
-    this.pinsList.innerHTML = "";
-    if (pins.length === 0) {
-      this.pinsList.classList.add("hidden");
-      return;
-    }
-    this.pinsList.classList.remove("hidden");
-    let lastInput = null;
-    for (const pin of pins) {
-      const row = document.createElement("div");
-      row.className = "pin-row";
-
-      const badge = document.createElement("span");
-      badge.className = "pin-badge";
-      badge.style.background = pin.color;
-      badge.style.color = pin.color === "#ffffff" ? "#111" : "#fff";
-      badge.textContent = String(pin.index);
-
-      const input = document.createElement("input");
-      input.type = "text";
-      input.className = "input";
-      input.placeholder = `Describe callout #${pin.index} for the agent…`;
-      input.value = pin.note || "";
-      input.addEventListener("input", () => {
-        pin.note = input.value;
-      });
-      lastInput = input;
-
-      const del = document.createElement("button");
-      del.className = "btn btn-icon btn-subtle";
-      del.textContent = "×";
-      del.title = "Remove pin";
-      del.addEventListener("click", () => {
-        const idx = this.items.indexOf(pin);
-        if (idx !== -1) {
-          this.saveUndoSnapshot();
-          this.items.splice(idx, 1);
-          this.selectedIndex = -1;
-          this.renumberPins();
-          this.syncHistoryUi();
-          this.renderPinsList();
-          this.redraw();
-        }
-      });
-
-      row.append(badge, input, del);
-      this.pinsList.appendChild(row);
-    }
-
-    if (focusLast && lastInput) {
-      requestAnimationFrame(() => lastInput.focus());
-    }
   }
 
   drawItem(ctx, item, s) {
@@ -777,7 +711,6 @@ class AnnotatorController {
     this.dragState = null;
     this.renumberPins();
     this.syncHistoryUi();
-    this.renderPinsList();
     this.redraw();
   }
 

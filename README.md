@@ -58,7 +58,7 @@ A sleek centered pill dock gives instant access to simulator actions without clu
 ### 4. Built-In Annotate Tool for the Agent
 Capture a crisp, full-resolution screenshot into an in-pane annotation canvas to visually pinpoint UI bugs for your Antigravity agent:
 
-- **Tools:** Hand / Move & Delete (`H`/`V`), Freehand Pen (`P`, default), Arrow (`A`), Highlight Box (`R`), Numbered Callout Pins (`N`) with per-pin notes, Text Labels (`T`), 5 high-contrast colors, Undo (`⌘Z`), and Redo (`⌘⇧Z`).
+- **Tools:** Hand / Move & Delete (`H`/`V`), Freehand Pen (`P`, default), Arrow (`A`), Highlight Box (`R`), Numbered Callout Pins (`N`), Text Labels (`T`), 5 high-contrast colors, Undo (`⌘Z`), and Redo (`⌘⇧Z`).
 - **Move & Delete Individual Shapes:** Select any drawn shape with the Hand tool to reposition it or delete it with its corner `×` handle.
 - **Zero-Clutter Sharing:** **Copy for chat (`⌘V`)** places the annotated PNG directly on your clipboard (zero disk accumulation) so you can paste it into the chat composer without sending immediately, or click **Send now** to deliver it directly to the active conversation.
 
