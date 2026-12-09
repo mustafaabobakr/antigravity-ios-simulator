@@ -79,7 +79,6 @@ const els = {
   recSizeShort: document.getElementById("recSizeShort"),
   recSizeSpecs: document.getElementById("recSizeSpecs"),
   openSimAppBtn: document.getElementById("openSimAppBtn"),
-  toast: document.getElementById("toast"),
 };
 
 // Unified lifecycle AbortController so every global window/document listener is cleanly torn down on unload
@@ -439,13 +438,9 @@ async function syncStateFromServer({ forceSimulators = false } = {}) {
   }
 }
 
-let toastTimer = null;
-function showToast(message, isError = false, duration = 2600) {
-  els.toast.textContent = message;
-  els.toast.classList.toggle("error", isError);
-  els.toast.classList.remove("hidden");
-  if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.add("hidden"), duration);
+// Notifications are intentionally disabled: errors go to the console only.
+function showToast(message, isError = false) {
+  if (isError && message) console.warn("[ios-simulator]", message);
 }
 
 function hostFetch(url, options = {}) {
@@ -1455,7 +1450,6 @@ function cleanupAllResources() {
   // Release local preview decoder memory WITHOUT dismissing the shared preview for other chats
   closeRecordingPreview({ dismissOnServer: false });
   if (jobPollTimer) { clearInterval(jobPollTimer); jobPollTimer = null; }
-  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
   if (touchClearTimer) { clearTimeout(touchClearTimer); touchClearTimer = null; }
   if (wheelResetTimer) { clearTimeout(wheelResetTimer); wheelResetTimer = null; }
   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
