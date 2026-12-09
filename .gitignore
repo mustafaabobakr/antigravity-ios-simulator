@@ -1,0 +1,13 @@
+# macOS metadata
+.DS_Store
+._*
+
+# Compiled native Mach-O helpers (auto-compiled per architecture on first launch)
+sidecars/ios-simulator/native/sim-bridge
+sidecars/ios-simulator/native/chrome-render
+*.dSYM/
+
+# Logs, caches, and temporary artifacts
+*.log
+*.tmp
+node_modules/

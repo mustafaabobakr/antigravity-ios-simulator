@@ -1,0 +1,31 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "ios-simulator",
+  "displayName": "iOS Simulator",
+  "version": "1.0.0",
+  "description": "Mirror and control macOS iOS Simulators at up to 120 FPS inside Antigravity with Apple device bezels, touch & multi-touch, transparent video recording, and an interactive Annotate tool.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the iOS Simulator side pane",
+    "Review my annotated iOS Simulator screenshot and fix the marked UI issues",
+    "Boot an iPhone simulator and inspect the current screen"
+  ],
+  "author": {
+    "name": "Mostafa Abobakr",
+    "url": "https://github.com/mustafaabobakr"
+  },
+  "homepage": "https://github.com/mustafaabobakr/antigravity-ios-simulator",
+  "repository": "https://github.com/mustafaabobakr/antigravity-ios-simulator",
+  "license": "MIT",
+  "keywords": [
+    "ios",
+    "simulator",
+    "xcode",
+    "apple",
+    "iphone",
+    "ipad",
+    "mobile",
+    "screen-recording",
+    "annotate"
+  ]
+}

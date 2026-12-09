@@ -1,0 +1,40 @@
+name: Bug Report
+description: Report a bug in the iOS Simulator Antigravity plugin
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please include your macOS and Xcode versions so we can reproduce quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open iOS Simulator side pane
+        2. Boot iPhone ...
+        3. Click ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: macOS version, Apple Silicon / Intel, Xcode version, iOS Simulator runtime version
+      placeholder: "macOS 15.x (Apple Silicon), Xcode 16.x, iOS 18.x / 26.x"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sidecar Logs (optional)
+      description: Output from `~/.gemini/antigravity/sidecar_data/ios-simulator/ios-simulator/logs/sidecar.log`
+      render: shell

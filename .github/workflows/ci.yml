@@ -1,0 +1,63 @@
+name: Validate Plugin & Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate plugin.json & skill manifest
+        run: |
+          node - <<'JS'
+          import { existsSync, readFileSync } from "node:fs";
+          import assert from "node:assert/strict";
+
+          const manifest = JSON.parse(readFileSync("plugin.json", "utf8"));
+          assert.match(manifest.name, /^[a-z0-9]+(-[a-z0-9]+)*$/, "name must be lowercase kebab-case");
+          assert.ok(manifest.displayName && !/^(Antigravity|Gemini|Claude|Cursor)/i.test(manifest.displayName));
+          assert.ok(manifest.description && manifest.description.length >= 20);
+          assert.ok(manifest.version);
+          assert.ok(manifest.logo && existsSync(manifest.logo), "logo asset must exist");
+          assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length <= 3);
+          assert.ok(manifest.author);
+
+          const skill = readFileSync("skills/ios-simulator-hub/SKILL.md", "utf8");
+          assert.match(skill, /^---\s*\n[\s\S]*name:\s*ios-simulator-hub\b/m, "SKILL.md name must match folder");
+
+          const sidecar = JSON.parse(readFileSync("sidecars/ios-simulator/sidecar.json", "utf8"));
+          assert.equal(sidecar.command, "node");
+          assert.deepEqual(sidecar.args, ["server.mjs"]);
+          console.log("plugin.json, SKILL.md, and sidecar.json validated successfully");
+          JS
+
+      - name: Syntax check server, lib, and frontend JS
+        run: |
+          node --check sidecars/ios-simulator/server.mjs
+          for f in sidecars/ios-simulator/lib/*.mjs sidecars/ios-simulator/lib/routes/*.mjs sidecars/ios-simulator/public/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run unit tests
+        run: node --test sidecars/ios-simulator/tests/*.test.mjs
+
+      - name: Verify Swift native helper compilation
+        run: |
+          xcrun swiftc -O sidecars/ios-simulator/native/chrome-render.swift -o /tmp/chrome-render \
+            -framework Foundation -framework AppKit -framework CoreGraphics -framework ImageIO -framework UniformTypeIdentifiers
+          xcrun swiftc -O sidecars/ios-simulator/native/sim-bridge.swift -o /tmp/sim-bridge \
+            -framework Foundation -framework AppKit -framework CoreGraphics -framework CoreImage \
+            -framework CoreMedia -framework CoreVideo -framework IOSurface -framework ImageIO \
+            -framework UniformTypeIdentifiers -framework AVFoundation -framework VideoToolbox
+          echo "Both Swift native helpers compiled cleanly"

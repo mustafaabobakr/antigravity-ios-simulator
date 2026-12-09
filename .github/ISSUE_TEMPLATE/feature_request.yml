@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest a new capability or UX improvement for the iOS Simulator plugin
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or pain point you'd like to improve.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should this feature look or behave inside the sidecar pane?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context / screenshots
+      description: Optional mockups, references, or examples.
