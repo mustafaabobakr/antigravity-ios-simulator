@@ -23,7 +23,8 @@
 Streams raw simulator frames directly from CoreSimulator via Metal `IOSurface` (`sim-bridge.swift`) at up to **120 FPS ProMotion** with zero desktop screen takeover and 100% offline local operation. Official Xcode `.simdevicetype` chrome artwork and masks (`chrome-render.swift`) wrap each simulator with interactive hardware side buttons (Volume Up/Down, Action/Siri, Power/Lock, Home).
 
 - **Native Touch & Multi-Touch (`<1ms` latency):** Uses Apple's private `dtuhidd` XPC digitizer transport on iOS 26/27+ (with automatic IndigoHID fallback on iOS 18–25). Click to tap, hold to long-press, drag to swipe, scroll wheel to scroll, and **Option + drag** for two-finger pinch/zoom.
-- **Multi-Simulator Tabs:** Boot and switch between multiple simulators simultaneously in a tabbed header bar, with shared state synced live across every Antigravity chat session.
+- **Multi-Simulator Tabs:** Clean, minimal top tab bar (`Home`, open simulator tabs with close buttons, and `+` quick-picker) with shared state synced live across every Antigravity chat session.
+- **Zero-Flash Opening:** The floating controls dock stays mounted in a disabled low-opacity state (`pointer-events: none`) while booting or connecting, transitioning smoothly to interactive as soon as the first frame renders.
 
 <p align="center">
   <img src=".github/screenshots/02-live-simulator.png" alt="Live 120 FPS iPhone 17 mirroring with Apple bezel and floating pill dock" width="380" />
@@ -32,13 +33,14 @@ Streams raw simulator frames directly from CoreSimulator via Metal `IOSurface` (
 ---
 
 ### 2. Multi-Simulator Device Manager & One-Click Service Recovery
-Browse all available Xcode iOS Simulators grouped stably by **iOS Runtime** (`iOS 27.2`, `iOS 26.5`, `iOS 18.6`) — preventing any layout shift when booting or stopping devices — or sort by Availability, Recent, Name, or Platform.
+Browse all available Xcode iOS Simulators grouped stably by **iOS Runtime** (`iOS 27.2`, `iOS 26.5`, `iOS 18.6`) — or sort by Availability, Recent, Name, or Platform.
 
+- **Zero Layout Shift & In-Place Updates:** Cards stay pinned in place across `Booted` / `Stopping…` / `Shutdown` transitions without removing or re-adding rows; list membership only refreshes when you explicitly click **Refresh** beside **Repair Services**.
 - **Non-Blocking Detached Lifecycle Jobs:** Boot or stop multiple simulators back-to-back without interrupting active streams or switching chats — background jobs continue running on the shared sidecar even if you open a new conversation.
 - **Repair Services (`CoreDeviceService` Recovery):** Built-in one-click recovery restarts macOS `CoreDeviceService` and resets the `simctl` circuit breaker if Xcode simulator services freeze after sleep or updates.
 
 <p align="center">
-  <img src=".github/screenshots/01-devices-list.png" alt="iOS Simulators list with Running and iOS groups, Repair Services, and Sort menu" width="380" />
+  <img src=".github/screenshots/01-devices-list.png" alt="iOS Simulators list grouped stably by iOS version with Repair Services, Refresh, and Sort controls" width="380" />
 </p>
 
 ---
@@ -46,7 +48,7 @@ Browse all available Xcode iOS Simulators grouped stably by **iOS Runtime** (`iO
 ### 3. Floating Controls Dock & Hover Popovers
 A sleek centered pill dock gives instant access to simulator actions without cluttering the stage:
 
-- **Home**, **Framed Screenshot (`Shot`)** (tightly cropped to the Apple bezel with zero outer padding, saved directly to Desktop & copied to clipboard), **Record Video**, **On-Screen Keyboard Toggle** (defaults ON, with switch + troubleshooting **Repair Services** button in popover), **Light / Dark Appearance** switcher, **Shake Gesture** (for React Native / Expo dev menus), **Open URL / Deep Link**, **Lock / Wake**, and **Open Native Simulator**.
+- **Home** `|` **Annotate** · **Framed Screenshot (`Shot`)** (tightly cropped to the Apple bezel with zero outer padding, saved directly to Desktop & copied to clipboard) · **Record Video** `|` **On-Screen Keyboard Toggle** (defaults ON, with switch + troubleshooting **Repair Services** button in popover) · **Light / Dark Appearance** switcher · **Shake Gesture** (for React Native / Expo dev menus) · **Open URL / Deep Link** `|` **Lock / Wake** · **Open Native Simulator**.
 - **Always-On Keyboard Passthrough:** Type directly into the active simulator when focused (`Enter`, `Backspace`, `Tab`, `Escape`, Arrow keys, and `⌘V` to paste clipboard text).
 
 <p align="center">
