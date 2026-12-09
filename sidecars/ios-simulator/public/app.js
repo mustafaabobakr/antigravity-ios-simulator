@@ -6,7 +6,6 @@ const els = {
   devicePicker: document.getElementById("devicePicker"),
   devicePickerBtn: document.getElementById("devicePickerBtn"),
   devicePickerMenu: document.getElementById("devicePickerMenu"),
-  powerBtn: document.getElementById("powerBtn"),
   refreshBtn: document.getElementById("refreshBtn"),
   annotateBtn: document.getElementById("annotateBtn"),
   deviceListPanel: document.getElementById("deviceListPanel"),
@@ -788,9 +787,6 @@ function getDeviceAction(udid) {
 }
 
 function syncBusyChrome() {
-  const activeUdid = getActiveUdid();
-  const activeBusy = isDeviceBusy(activeUdid);
-  els.powerBtn.disabled = activeBusy || !activeUdid;
   els.refreshBtn.disabled = state.refreshing;
   els.devicePickerBtn.disabled = state.devices.length === 0;
   renderTabStrip();
@@ -1402,20 +1398,6 @@ function updateViewForActiveTab() {
   const anyDevices = state.devices.length > 0;
   const live = !isDevicesTab && isBooted;
 
-  // Power button only shows when viewing an individual simulator tab
-  if (isDevicesTab || !dev) {
-    els.powerBtn.classList.add("hidden");
-    els.powerBtn.disabled = true;
-  } else {
-    const busyOrTransition = Boolean(action || isBootTransition);
-    els.powerBtn.classList.remove("hidden");
-    els.powerBtn.disabled = busyOrTransition;
-    els.powerBtn.textContent =
-      action === "stopping" ? "Stopping…" : isBooting || isBootTransition ? "Booting…" : isBooted ? "Stop" : "Boot";
-    els.powerBtn.classList.toggle("btn-danger", isBooted || action === "stopping");
-    els.powerBtn.classList.toggle("btn-subtle", !isBooted && action !== "stopping");
-  }
-
   // Disable all simulator controls whenever not actively mirroring a booted simulator tab
   els.annotateBtn.disabled = !live;
   els.liveToolbar.classList.toggle("hidden", !live);
@@ -2003,14 +1985,6 @@ window.addEventListener(
 els.devicesTabBtn.addEventListener("click", switchToDevicesTab);
 els.devicePickerBtn.addEventListener("click", () => togglePicker(els.devicePickerBtn, els.devicePickerMenu));
 els.sortPickerBtn.addEventListener("click", () => togglePicker(els.sortPickerBtn, els.sortPickerMenu));
-
-els.powerBtn.addEventListener("click", () => {
-  closeAllPickers();
-  const dev = getSelectedDevice();
-  if (!dev) return;
-  if (dev.state === "Booted") shutdownDevice(dev);
-  else bootDevice(dev);
-});
 
 els.refreshBtn.addEventListener("click", () => {
   hideInfoPopover();

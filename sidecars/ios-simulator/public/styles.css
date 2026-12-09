@@ -200,13 +200,6 @@ html, body {
   color: var(--text);
 }
 
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
 .status-dot {
   width: 8px;
   height: 8px;
@@ -529,17 +522,6 @@ html, body {
 
 .btn-primary:hover:not(:disabled) {
   background: var(--primary-bg-hover);
-}
-
-.btn-annotate {
-  background: var(--surface-2);
-  border-color: color-mix(in srgb, var(--border) 60%, var(--text) 18%);
-  color: var(--text);
-}
-
-.btn-annotate:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--surface-2) 72%, var(--text) 14%);
-  border-color: color-mix(in srgb, var(--border) 40%, var(--text) 30%);
 }
 
 .btn-danger {

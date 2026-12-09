@@ -91,21 +91,6 @@
           <div id="devicePickerMenu" class="picker-menu hidden" role="listbox" aria-label="Open iOS Simulator"></div>
         </div>
       </div>
-      <div class="header-actions">
-        <button id="powerBtn" class="btn btn-subtle hidden" disabled title="Boot or shut down active simulator">Stop</button>
-        <button id="refreshBtn" class="btn btn-icon" aria-label="Refresh simulators">
-          <svg viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/>
-            <path d="M13.5 2.5v2.8h-2.8"/>
-          </svg>
-        </button>
-        <button id="annotateBtn" class="btn btn-annotate" disabled title="Capture screenshot &amp; annotate for the agent">
-          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11.5 2.5l2 2-7.5 7.5-3 .8.8-3 7.7-7.3z"/>
-          </svg>
-          <span>Annotate</span>
-        </button>
-      </div>
     </header>
 
     <!-- Live Stage -->
@@ -124,6 +109,12 @@
                 <path d="M10.8 2.6a3.4 3.4 0 0 0-3.9 4.6L2.8 11.3a1.3 1.3 0 0 0 1.9 1.9l4.1-4.1a3.4 3.4 0 0 0 4.6-3.9l-1.9 1.9-2.1-.6-.6-2.1 2-1.8z"/>
               </svg>
               <span>Repair Services</span>
+            </button>
+            <button id="refreshBtn" class="btn btn-icon" type="button" aria-label="Refresh simulators">
+              <svg viewBox="0 0 16 16" width="13.5" height="13.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/>
+                <path d="M13.5 2.5v2.8h-2.8"/>
+              </svg>
             </button>
             <div id="sortPicker" class="picker">
               <button id="sortPickerBtn" class="btn btn-icon sort-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Sort &amp; group simulators" aria-label="Sort and group simulators">
@@ -293,6 +284,12 @@
         </button>
 
         <span class="pill-divider" aria-hidden="true"></span>
+
+        <button id="annotateBtn" class="pill-btn has-tooltip" data-tooltip="Annotate screenshot for chat" disabled aria-label="Capture screenshot &amp; annotate for the agent">
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11.5 2.5l2 2-7.5 7.5-3 .8.8-3 7.7-7.3z"/>
+          </svg>
+        </button>
 
         <button id="shotBtn" class="pill-btn has-tooltip" data-tooltip="Save framed shot to Desktop" disabled aria-label="Save bezeled screenshot to Desktop">
           <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
