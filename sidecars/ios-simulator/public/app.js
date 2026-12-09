@@ -206,6 +206,7 @@ const state = {
   activeSettingsTab: "display",
   streamingKey: null,
   streamNonce: 0,
+  streamConnected: false,
   pointer: null,
 };
 
@@ -1257,6 +1258,7 @@ function notifyServerStreamStop(useBeacon = false) {
 function stopStream({ notifyServer = true } = {}) {
   clearStreamWatchers();
   state.streamingKey = null;
+  state.streamConnected = false;
   state.streamNonce += 1;
   streamPendingJpeg = null;
   if (activeStreamReader) {
@@ -1302,6 +1304,10 @@ function renderStreamFrame(jpegBytes, nonce) {
       streamCtx.drawImage(bitmap, 0, 0);
       bitmap.close();
       els.streamLoading.classList.add("hidden");
+      if (!state.streamConnected) {
+        state.streamConnected = true;
+        syncToolbarControls();
+      }
     })
     .catch(() => {})
     .finally(() => {
@@ -1483,6 +1489,31 @@ async function refreshDisplayMetrics(udid, signal) {
   }
 }
 
+function syncToolbarControls() {
+  const isDevicesTab = state.activeTab === "devices";
+  const dev = getSelectedDevice();
+  const action = getDeviceAction(dev?.udid);
+  const isBooted = Boolean(dev && dev.state === "Booted" && action !== "stopping");
+  const isBooting = action === "booting";
+  const isBootTransition = Boolean(dev && !isBooted && state.bootTransitionUdids.has(dev.udid));
+  const showDeviceStage = !isDevicesTab && Boolean(dev) && (isBooted || isBooting || isBootTransition);
+  const interactive = !isDevicesTab && isBooted && state.streamConnected;
+
+  // Keep footer dock visible on the simulator stage while booting/connecting (disabled with low opacity & pointer-events: none)
+  els.liveToolbar.classList.toggle("hidden", !showDeviceStage);
+  els.liveToolbar.classList.toggle("is-disabled", !interactive);
+  els.liveToolbar.setAttribute("aria-disabled", String(!interactive));
+
+  for (const btn of els.liveToolbar.querySelectorAll("button")) {
+    btn.disabled = !interactive;
+  }
+  syncRecordButtonUi();
+  syncKeyboardUi();
+  if (!interactive) {
+    closeToolbarPopovers();
+  }
+}
+
 function updateViewForActiveTab() {
   const isDevicesTab = state.activeTab === "devices";
   const dev = getSelectedDevice();
@@ -1492,18 +1523,6 @@ function updateViewForActiveTab() {
   const isBootTransition = Boolean(dev && !isBooted && state.bootTransitionUdids.has(dev.udid));
   const anyDevices = state.devices.length > 0;
   const live = !isDevicesTab && isBooted;
-
-  // Disable all simulator controls whenever not actively mirroring a booted simulator tab
-  els.annotateBtn.disabled = !live;
-  els.liveToolbar.classList.toggle("hidden", !live);
-  for (const btn of document.querySelectorAll("[data-button], #keyboardBtn, #themeBtn, #shakeBtn, #urlBtn, #shotBtn, #recordBtn")) {
-    btn.disabled = !live;
-  }
-  syncRecordButtonUi();
-  syncKeyboardUi();
-  if (!live) {
-    closeToolbarPopovers();
-  }
 
   if (live) {
     els.emptyState.classList.add("hidden");
@@ -1536,6 +1555,8 @@ function updateViewForActiveTab() {
       els.emptyDesc.textContent = "Install an iOS Simulator runtime in Xcode, then click Refresh.";
     }
   }
+
+  syncToolbarControls();
 }
 
 async function loadSimulators(silent = false) {
